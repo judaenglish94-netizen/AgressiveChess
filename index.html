@@ -222,35 +222,18 @@
       color: #e2e8f0;
       font-size: 0.85rem;
       flex-wrap: wrap;
-      gap: 10px;
-    }
-
-    .top-controls .brand {
-      font-weight: 700;
-      letter-spacing: 0.4px;
-      display: flex;
-      align-items: center;
       gap: 8px;
-      text-shadow: 0 1px 3px rgba(0,0,0,0.5);
-    }
-
-    .mode-indicator-tag {
-      font-size: 0.72rem;
-      background: rgba(255, 255, 255, 0.16);
-      padding: 3px 9px;
-      border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.25);
     }
 
     .btn-group {
       display: flex;
-      gap: 8px;
+      gap: 7px;
       flex-wrap: wrap;
       align-items: center;
     }
 
     select.scenario-select {
-      background: rgba(15, 23, 42, 0.65);
+      background: rgba(15, 23, 42, 0.72);
       border: 1px solid rgba(255, 255, 255, 0.32);
       color: #f8fafc;
       padding: 6px 10px;
@@ -260,7 +243,7 @@
       cursor: pointer;
       outline: none;
       backdrop-filter: blur(4px);
-      max-width: 250px;
+      max-width: 230px;
     }
 
     select.scenario-select option {
@@ -272,9 +255,9 @@
       background: rgba(255, 255, 255, 0.12);
       border: 1px solid rgba(255, 255, 255, 0.25);
       color: #f8fafc;
-      padding: 6px 12px;
+      padding: 6px 11px;
       border-radius: 6px;
-      font-size: 0.8rem;
+      font-size: 0.79rem;
       font-weight: 600;
       cursor: pointer;
       transition: all 0.15s ease;
@@ -284,6 +267,11 @@
     button.ctrl-btn:hover {
       background: rgba(255, 255, 255, 0.22);
       transform: translateY(-1px);
+    }
+
+    button.ctrl-btn.mode-toggle {
+      background: rgba(22, 163, 74, 0.35);
+      border-color: #4ade80;
     }
 
     button.ctrl-btn.pdf-btn {
@@ -497,6 +485,7 @@
     .move-input.invalid-move {
       background: #fee2e2;
       color: #b91c1c;
+      box-shadow: inset 0 0 0 1.5px #dc2626;
     }
 
     .move-input:disabled {
@@ -590,6 +579,28 @@
     .status-pill.active {
       background: #dcfce7;
       color: #166534;
+    }
+
+    .feedback-banner {
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 0.73rem;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+
+    .feedback-banner.error {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-left: 4px solid #dc2626;
+      color: #991b1b;
+    }
+
+    .feedback-banner.notation-tip {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-left: 4px solid #2563eb;
+      color: #1e40af;
     }
 
     .analysis-box {
@@ -815,10 +826,6 @@
   <!-- ================= ÁREA PRINCIPAL DA PLANILHA ================= -->
   <div class="game-view hidden" id="game-view">
     <div class="top-controls">
-      <div class="brand">
-        <span>♟️ PLANILHA TÁTICA</span>
-        <span class="mode-indicator-tag" id="active-mode-badge">Modo: Contra a Máquina</span>
-      </div>
       <div class="btn-group">
         <select class="scenario-select" id="scenario-selector" onchange="loadSelectedScenario(this.value)">
           <option value="">📚 Cenários / Armadilhas...</option>
@@ -828,6 +835,9 @@
           <option value="london">4. Sistema London: Ataque ao Rei</option>
           <option value="morphy">5. Miniatura de Morphy: Sacrifício !!</option>
         </select>
+        <button class="ctrl-btn mode-toggle" id="quick-mode-btn" onclick="toggleGameModeInSession()">🤖 Modo: Máquina</button>
+      </div>
+      <div class="btn-group">
         <button class="ctrl-btn" onclick="undoLastMove()">↩ Desfazer</button>
         <button class="ctrl-btn pdf-btn" onclick="downloadScoresheetPDF()">📄 Baixar PDF</button>
         <button class="ctrl-btn primary" onclick="resetGame()">Nova Partida</button>
@@ -920,6 +930,9 @@
             <span class="status-pill" id="coach-status">Aguardando 1. ... Pretas</span>
           </div>
 
+          <!-- Banner dinâmico para erros de lance ou dicas pedagógicas de notação -->
+          <div class="feedback-banner hidden" id="feedback-banner"></div>
+
           <div class="analysis-box neutral" id="threat-box">
             <div class="box-label">📡 Leitura do Tabuleiro</div>
             <div id="threat-text">
@@ -934,7 +947,7 @@
                 <span class="tag-type" style="color:#64748b;">Notação Algébrica</span>
               </div>
               <div class="move-desc">
-                Digite seu lance e pressione <strong>Enter</strong> (ex: <code>e4</code>, <code>Nf3</code> ou <code>Cf3</code>). Você também pode carregar qualquer um dos <strong>5 cenários táticos</strong> no seletor acima.
+                Digite seu lance e pressione <strong>Enter</strong> (ex: <code>e4</code>, <code>Nf3</code>, <code>Cf3</code> ou <code>Dxg2</code>). Se você esquecer o <code>x</code> em uma captura (ex: <code>Dg2</code>), o sistema aceita, corrige na planilha e explica a regra!
               </div>
             </div>
           </div>
@@ -964,7 +977,7 @@
     const MAX_MOVES = 30;
     let lastMoveSquares = [];
     let activeScenarioBrief = null;
-    let gameMode = 'ai'; // 'ai' (Contra a Máquina) ou 'manual' (Anotação Livre)
+    let gameMode = 'ai';
     let aiThinkingTimer = null;
 
     const PIECE_UNICODE = {
@@ -977,7 +990,6 @@
       p: 'Peão', n: 'Cavalo', b: 'Bispo', r: 'Torre', q: 'Dama', k: 'Rei'
     };
 
-    // BANCO CURADO DE CENÁRIOS E ARMADILHAS CLÁSSICAS
     const TACTICAL_SCENARIOS = {
       fegatello: {
         event: 'Estudo: Ataque Fegatello (Fígado Frito)',
@@ -1091,6 +1103,22 @@
       document.getElementById('card-mode-manual').classList.toggle('selected', mode === 'manual');
     }
 
+    function updateQuickModeButton() {
+      const btn = document.getElementById('quick-mode-btn');
+      btn.textContent = gameMode === 'ai' ? '🤖 Modo: Máquina' : '📝 Modo: Livre';
+    }
+
+    function toggleGameModeInSession() {
+      gameMode = gameMode === 'ai' ? 'manual' : 'ai';
+      updateQuickModeButton();
+      document.getElementById('player-black-name').value =
+        gameMode === 'ai' ? 'Máquina Tática' : 'Oponente';
+      syncInputsState();
+      if (gameMode === 'ai' && chess.turn() === 'b' && !chess.game_over()) {
+        checkAndTriggerAIMove();
+      }
+    }
+
     function startSelectedSession() {
       const homeName = document.getElementById('home-player-name').value.trim();
       if (homeName) {
@@ -1099,12 +1127,7 @@
 
       document.getElementById('home-screen').classList.add('hidden');
       document.getElementById('game-view').classList.remove('hidden');
-
-      const badge = document.getElementById('active-mode-badge');
-      badge.textContent = gameMode === 'ai'
-        ? 'Modo: Contra a Máquina'
-        : 'Modo: Anotação & Revisão Livre';
-
+      updateQuickModeButton();
       resetGame(true);
     }
 
@@ -1148,31 +1171,89 @@
       renderMiniBoard();
     }
 
-    function normalizeSan(raw) {
-      let s = raw.trim().replace(/0-0-0/g, 'O-O-O').replace(/0-0/g, 'O-O');
+    // Normaliza o lance e retorna também se houve omissão do 'x' de captura para gerar dica educativa
+    function normalizeSanWithTip(raw) {
+      const cleanRaw = raw.trim();
+      let s = cleanRaw.replace(/0-0-0/g, 'O-O-O').replace(/0-0/g, 'O-O');
+      let omittedCaptureX = false;
+      let targetPieceName = '';
+
       if (/^[CTDR]/.test(s)) {
         const map = { C: 'N', T: 'R', D: 'Q', R: 'K' };
         s = map[s[0]] + s.slice(1);
       }
-      return s;
+
+      // Caso 1: Peça + casa de destino sem 'x' (ex: Dg2 ou Qg2 quando há peça inimiga em g2)
+      const matchNoCapture = s.match(/^([NBRQK][a-h1-8]?)([a-h][1-8])([+#]?)$/);
+      if (matchNoCapture) {
+        const targetSq = matchNoCapture[2];
+        const occupant = chess.get(targetSq);
+        if (occupant && occupant.color !== chess.turn()) {
+          s = `${matchNoCapture[1]}x${targetSq}${matchNoCapture[3]}`;
+          omittedCaptureX = true;
+          targetPieceName = `${PIECE_NAMES_PT[occupant.type]} em ${targetSq}`;
+        }
+      }
+
+      // Caso 2: Peão capturando sem 'x' (ex: ed5 em vez de exd5)
+      const pawnNoCapture = s.match(/^([a-h])([a-h][1-8])(=[NBRQ])?([+#]?)$/);
+      if (pawnNoCapture && pawnNoCapture[1] !== pawnNoCapture[2][0]) {
+        const targetSq = pawnNoCapture[2];
+        const occupant = chess.get(targetSq);
+        s = `${pawnNoCapture[1]}x${targetSq}${pawnNoCapture[3] || ''}${pawnNoCapture[4] || ''}`;
+        omittedCaptureX = true;
+        targetPieceName = occupant ? `${PIECE_NAMES_PT[occupant.type]} em ${targetSq}` : `casa ${targetSq}`;
+      }
+
+      return { san: s, raw: cleanRaw, omittedCaptureX, targetPieceName };
+    }
+
+    function showFeedbackBanner(type, htmlMessage) {
+      const banner = document.getElementById('feedback-banner');
+      banner.className = `feedback-banner ${type}`;
+      banner.innerHTML = htmlMessage;
+    }
+
+    function hideFeedbackBanner() {
+      const banner = document.getElementById('feedback-banner');
+      banner.className = 'feedback-banner hidden';
+      banner.innerHTML = '';
     }
 
     function handleMoveEntry(input, silent = false) {
       const ply = parseInt(input.dataset.ply, 10);
       if (ply !== chess.history().length) return;
 
-      const normalized = normalizeSan(input.value);
-      if (!normalized) return;
+      const parsed = normalizeSanWithTip(input.value);
+      if (!parsed.san) return;
 
-      const moveObj = chess.move(normalized, { sloppy: true });
+      const moveObj = chess.move(parsed.san, { sloppy: true });
       if (!moveObj) {
         input.classList.add('invalid-move');
-        setTimeout(() => input.classList.remove('invalid-move'), 650);
+        const msg = chess.in_check()
+          ? `⚠️ <strong>Lance inválido (${parsed.raw}):</strong> Seu Rei está em <strong>XEQUE</strong>! Saia do xeque antes de fazer outra jogada.`
+          : `⚠️ <strong>Lance não reconhecido (${parsed.raw}):</strong> Verifique se a peça alcança essa casa ou se o movimento não deixa seu Rei em xeque.`;
+        showFeedbackBanner('error', msg);
+        setTimeout(() => input.classList.remove('invalid-move'), 750);
         return;
       }
 
+      // Grava a notação oficial corrigida (ex: Qxg2) na célula da planilha
       input.value = moveObj.san;
       lastMoveSquares = [moveObj.from, moveObj.to];
+
+      // Se o jogador omitiu o 'x' na captura (ex: digitou Dg2), aceita e exibe a lição educativa!
+      if (!silent && parsed.omittedCaptureX) {
+        const ptWithX = parsed.raw[0].toUpperCase() === parsed.raw[0] && /[CTDRB]/.test(parsed.raw[0])
+          ? `${parsed.raw[0]}x${parsed.raw.slice(1)}`
+          : moveObj.san;
+        showFeedbackBanner(
+          'notation-tip',
+          `💡 <strong>Dica de Notação:</strong> Você digitou <code>${parsed.raw}</code>, mas como houve captura de <strong>${parsed.targetPieceName}</strong>, o correto na planilha oficial é <code>${ptWithX}</code> (<code>${moveObj.san}</code>). Já ajustamos na folha para você!`
+        );
+      } else if (!silent) {
+        hideFeedbackBanner();
+      }
 
       if (activeScenarioBrief && chess.history().length > activeScenarioBrief.triggerPly) {
         activeScenarioBrief = null;
@@ -1187,7 +1268,6 @@
       }
     }
 
-    // Se estiver no modo "Contra a Máquina" e for a vez das Pretas, a máquina responde automaticamente
     function checkAndTriggerAIMove() {
       if (gameMode !== 'ai') return;
       if (chess.game_over()) return;
@@ -1206,10 +1286,8 @@
       }, 450);
     }
 
-    // Motor de decisão da Máquina (nível intermediário com foco em desenvolvimento, centro e tática)
     function chooseIntermediateBlackMove() {
       const hist = chess.history().join(' ');
-      // Respostas de abertura naturais para enriquecer o treino
       if (hist === 'e4') return Math.random() < 0.5 ? 'e5' : 'c6';
       if (hist === 'd4') return 'd5';
       if (hist === 'e4 e5 Nf3') return 'Nc6';
@@ -1218,7 +1296,6 @@
 
       const candidates = evaluateCandidateMoves();
       if (candidates.length === 0) return null;
-      // Escolhe principalmente o melhor lance, ocasionalmente o 2º para variar as partidas
       const pickIndex = (candidates.length > 1 && Math.random() < 0.25) ? 1 : 0;
       return candidates[pickIndex].san;
     }
@@ -1532,7 +1609,7 @@
 
     function undoLastMove() {
       clearTimeout(aiThinkingTimer);
-      // No modo contra a máquina, se já for a vez das Brancas, desfaz o par (lance da máquina + seu lance)
+      hideFeedbackBanner();
       if (gameMode === 'ai' && chess.turn() === 'w' && chess.history().length >= 2) {
         chess.undo();
         chess.undo();
@@ -1551,6 +1628,7 @@
 
     function resetGame(clearSelect = true) {
       clearTimeout(aiThinkingTimer);
+      hideFeedbackBanner();
       chess.reset();
       lastMoveSquares = [];
       activeScenarioBrief = null;
