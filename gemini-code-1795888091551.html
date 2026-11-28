@@ -1,0 +1,1981 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Planilha Tática — Leitura de Ameaças & Ataques Brilhantes</title>
+  <!-- Biblioteca oficial de regras de xadrez -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <!-- Biblioteca para exportar apenas a planilha em PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    :root {
+      --felt-dark: #0d2e1e;
+      --felt-base: #154730;
+      --paper-bg: #fcfbf7;
+      --paper-line: #b8bcc2;
+      --paper-header: #e6e8eb;
+      --ink-main: #1f2937;
+      --ink-muted: #5b6472;
+      --accent-brilliant: #0891b2;
+      --accent-best: #16a34a;
+      --accent-threat: #dc2626;
+      --accent-gold: #d97706;
+      /* Dimensões ~15% mais compactas para caber no notebook sem barra de rolagem */
+      --card-width: 412px;
+      --card-height: min(585px, calc(100dvh - 76px));
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 16px;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color: var(--ink-main);
+      background-color: var(--felt-base);
+      background-image:
+        radial-gradient(circle at 50% 45%, rgba(34, 107, 73, 0.45) 0%, rgba(10, 36, 24, 0.92) 100%),
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 2px, transparent 2px, transparent 4px),
+        repeating-linear-gradient(-45deg, rgba(0,0,0,0.03) 0px, rgba(0,0,0,0.03) 2px, transparent 2px, transparent 4px);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ================= TELA INICIAL (HOME MENU) ================= */
+    .home-screen {
+      width: 100%;
+      max-width: 740px;
+      background: var(--paper-bg);
+      border-radius: 10px;
+      padding: 24px 30px;
+      box-shadow:
+        0 24px 48px rgba(0, 0, 0, 0.6),
+        0 2px 8px rgba(0, 0, 0, 0.35),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.85);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      text-align: center;
+      margin: auto 0;
+    }
+
+    .home-header h1 {
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.3px;
+      margin-bottom: 4px;
+    }
+
+    .home-header p {
+      font-size: 0.85rem;
+      color: #475569;
+      line-height: 1.4;
+    }
+
+    .setup-row {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 12px;
+      background: #f1f5f9;
+      padding: 12px 14px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      text-align: left;
+    }
+
+    .setup-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .setup-field label {
+      font-size: 0.68rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #334155;
+    }
+
+    .setup-field input {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1.5px solid #94a3b8;
+      border-radius: 5px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: #0f172a;
+      background: #fff;
+      outline: none;
+    }
+
+    .setup-field input:focus {
+      border-color: var(--accent-gold);
+      box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.18);
+    }
+
+    .device-pills {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      height: 100%;
+    }
+
+    .device-pill {
+      border: 1.5px solid #94a3b8;
+      background: #fff;
+      color: #334155;
+      border-radius: 5px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 6px 8px;
+      transition: all 0.14s ease;
+    }
+
+    .device-pill:hover {
+      border-color: #475569;
+    }
+
+    .device-pill.selected {
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #fff;
+    }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      text-align: left;
+    }
+
+    .mode-card {
+      border: 2px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 14px 16px;
+      background: #fff;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: relative;
+    }
+
+    .mode-card:hover {
+      border-color: #64748b;
+      transform: translateY(-2px);
+    }
+
+    .mode-card.selected {
+      border-color: #15803d;
+      background: #f0fdf4;
+      box-shadow: 0 6px 16px rgba(21, 128, 61, 0.15);
+    }
+
+    .mode-card-badge {
+      display: inline-block;
+      align-self: flex-start;
+      font-size: 0.64rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #334155;
+    }
+
+    .mode-card.selected .mode-card-badge {
+      background: #16a34a;
+      color: #fff;
+    }
+
+    .mode-card h2 {
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mode-card p {
+      font-size: 0.78rem;
+      color: #475569;
+      line-height: 1.4;
+    }
+
+    .start-btn {
+      align-self: center;
+      background: #d97706;
+      color: #fff;
+      border: none;
+      padding: 11px 34px;
+      font-size: 0.95rem;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      border-radius: 7px;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(217, 119, 6, 0.35);
+      transition: all 0.15s ease;
+    }
+
+    .start-btn:hover {
+      background: #b45309;
+      transform: translateY(-1px);
+    }
+
+    /* ================= ÁREA DE JOGO / PLANILHA ================= */
+    .game-view {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .top-controls {
+      width: 100%;
+      max-width: calc((var(--card-width) * 2) + 14px);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      color: #e2e8f0;
+      font-size: 0.8rem;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    select.scenario-select {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      color: #f8fafc;
+      padding: 5px 8px;
+      border-radius: 5px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      outline: none;
+      backdrop-filter: blur(4px);
+      max-width: 195px;
+    }
+
+    select.scenario-select option {
+      background: #0f172a;
+      color: #f8fafc;
+    }
+
+    button.ctrl-btn {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #f8fafc;
+      padding: 5px 9px;
+      border-radius: 5px;
+      font-size: 0.73rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      backdrop-filter: blur(4px);
+      white-space: nowrap;
+    }
+
+    button.ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.22);
+      transform: translateY(-1px);
+    }
+
+    button.ctrl-btn.mode-toggle {
+      background: rgba(22, 163, 74, 0.35);
+      border-color: #4ade80;
+    }
+
+    button.ctrl-btn.pdf-btn {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+
+    button.ctrl-btn.pdf-btn:hover {
+      background: #0369a1;
+    }
+
+    button.ctrl-btn.primary {
+      background: #d97706;
+      border-color: #f59e0b;
+      color: #fff;
+    }
+
+    button.ctrl-btn.primary:hover {
+      background: #b45309;
+    }
+
+    /* Abas exclusivas para o modo Mobile */
+    .mobile-tabs {
+      display: none;
+      width: 100%;
+      max-width: 440px;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .mobile-tab-btn {
+      padding: 7px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(15, 23, 42, 0.55);
+      color: #cbd5e1;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .mobile-tab-btn.active {
+      background: #fcfbf7;
+      color: #0f172a;
+      border-color: #fff;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.3);
+    }
+
+    .workspace-rectangle {
+      display: flex;
+      flex-direction: row;
+      gap: 14px;
+      justify-content: center;
+      align-items: stretch;
+    }
+
+    .sheet-card {
+      width: var(--card-width);
+      height: var(--card-height);
+      background: var(--paper-bg);
+      border-radius: 6px;
+      box-shadow:
+        0 16px 34px rgba(0, 0, 0, 0.55),
+        0 2px 6px rgba(0, 0, 0, 0.35),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.8);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* ================= FOLHA ESQUERDA: PLANILHA OFICIAL (1-15 | 16-30) ================= */
+    .scoresheet-inner {
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      background: var(--paper-bg);
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 0.8fr 0.8fr 1.1fr 1.3fr;
+      border: 1.5px solid #4b5563;
+      font-size: 0.58rem;
+      background: #fff;
+      flex-shrink: 0;
+    }
+
+    .meta-cell {
+      border-right: 1px solid var(--paper-line);
+      border-bottom: 1px solid var(--paper-line);
+      padding: 2px 5px;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .meta-cell.span-3 { grid-column: span 3; }
+    .meta-cell.span-2 { grid-column: span 2; }
+    .meta-cell.no-right { border-right: none; }
+    .meta-cell.no-bottom { border-bottom: none; }
+
+    .meta-label {
+      font-size: 0.48rem;
+      font-weight: 800;
+      color: var(--ink-muted);
+      letter-spacing: 0.35px;
+      text-transform: uppercase;
+    }
+
+    .meta-input {
+      border: none;
+      outline: none;
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: var(--ink-main);
+      background: transparent;
+      width: 100%;
+      margin-top: 1px;
+    }
+
+    .meta-input::placeholder {
+      color: #9ca3af;
+      font-weight: 500;
+      font-style: italic;
+    }
+
+    .meta-input.name-highlight:focus {
+      background: #fef3c7;
+      border-radius: 2px;
+    }
+
+    .moves-container {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-left: 1.5px solid #4b5563;
+      border-right: 1.5px solid #4b5563;
+      border-bottom: 1.5px solid #4b5563;
+      margin-top: 5px;
+      background: #fff;
+      min-height: 0;
+    }
+
+    .moves-half {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .moves-half:first-child {
+      border-right: 1.5px solid #4b5563;
+    }
+
+    .moves-header {
+      display: grid;
+      grid-template-columns: 24px 1fr 1fr;
+      background: var(--paper-header);
+      border-bottom: 1px solid #4b5563;
+      font-size: 0.55rem;
+      font-weight: 800;
+      color: #374151;
+      text-align: center;
+      padding: 3px 0;
+      letter-spacing: 0.35px;
+      flex-shrink: 0;
+    }
+
+    .moves-header span:first-child,
+    .moves-header span:nth-child(2) {
+      border-right: 1px solid #9ca3af;
+    }
+
+    .move-row {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 24px 1fr 1fr;
+      border-bottom: 1px solid #d1d5db;
+      align-items: center;
+      min-height: 0;
+    }
+
+    .move-row:last-child {
+      border-bottom: none;
+    }
+
+    .move-num {
+      background: #f3f4f6;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.6rem;
+      font-weight: 700;
+      color: #4b5563;
+      border-right: 1px solid #d1d5db;
+      user-select: none;
+    }
+
+    .move-slot {
+      height: 100%;
+      border-right: 1px solid #e5e7eb;
+      display: flex;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .move-slot:last-child {
+      border-right: none;
+    }
+
+    .move-input {
+      width: 100%;
+      height: 100%;
+      border: none;
+      outline: none;
+      padding: 0 3px;
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #111827;
+      background: transparent;
+      text-align: center;
+    }
+
+    .move-input:focus {
+      background: #fef3c7;
+      box-shadow: inset 0 0 0 1.5px #d97706;
+    }
+
+    .move-input.active-turn {
+      background: #ecfdf5;
+      box-shadow: inset 0 0 0 1.5px #10b981;
+    }
+
+    .move-input.invalid-move {
+      background: #fee2e2;
+      color: #b91c1c;
+      box-shadow: inset 0 0 0 1.5px #dc2626;
+    }
+
+    .move-input:disabled {
+      background: #fafafa;
+      cursor: not-allowed;
+    }
+
+    .scoresheet-footer {
+      border: 1.5px solid #4b5563;
+      border-top: none;
+      background: #fff;
+      font-size: 0.58rem;
+      flex-shrink: 0;
+    }
+
+    .result-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 6px;
+      border-bottom: 1px solid var(--paper-line);
+      font-weight: 700;
+      color: #374151;
+    }
+
+    .result-options {
+      display: flex;
+      gap: 9px;
+    }
+
+    .result-options label {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      font-size: 0.56rem;
+    }
+
+    .signature-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .sig-box {
+      padding: 3px 5px 9px 5px;
+      font-size: 0.5rem;
+      font-weight: 700;
+      color: var(--ink-muted);
+    }
+
+    .sig-box:first-child {
+      border-right: 1px solid var(--paper-line);
+    }
+
+    /* ================= FOLHA DIREITA: TELA DE COMENTÁRIOS & AMEAÇAS ================= */
+    .coach-inner {
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      gap: 7px;
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+    }
+
+    .coach-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1.5px solid #e2e8f0;
+      padding-bottom: 6px;
+      flex-shrink: 0;
+    }
+
+    .coach-title {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .status-pill {
+      font-size: 0.62rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #475569;
+    }
+
+    .status-pill.active {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .feedback-banner {
+      padding: 5px 8px;
+      border-radius: 5px;
+      font-size: 0.69rem;
+      font-weight: 600;
+      line-height: 1.3;
+      flex-shrink: 0;
+    }
+
+    .feedback-banner.error {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-left: 3.5px solid #dc2626;
+      color: #991b1b;
+    }
+
+    .feedback-banner.notation-tip {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-left: 3.5px solid #2563eb;
+      color: #1e40af;
+    }
+
+    .analysis-box {
+      border-radius: 6px;
+      padding: 7px 9px;
+      border-left: 3.5px solid #94a3b8;
+      background: #f1f5f9;
+      font-size: 0.72rem;
+      line-height: 1.34;
+      flex-shrink: 0;
+    }
+
+    .analysis-box.threat {
+      background: #fef2f2;
+      border-left-color: var(--accent-threat);
+    }
+
+    .analysis-box.neutral {
+      background: #f8fafc;
+      border-left-color: #64748b;
+    }
+
+    .box-label {
+      font-size: 0.6rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.45px;
+      margin-bottom: 2px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .threat .box-label { color: var(--accent-threat); }
+
+    .suggestions-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex: 1;
+      overflow-y: auto;
+      padding-right: 2px;
+      min-height: 0;
+    }
+
+    .move-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 6px 8px;
+      background: #fff;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+      transition: transform 0.12s ease;
+    }
+
+    .move-card:hover {
+      transform: translateX(2px);
+    }
+
+    .move-card.brilliant {
+      border-left: 3.5px solid var(--accent-brilliant);
+      background: linear-gradient(90deg, #ecfeff 0%, #ffffff 35%);
+    }
+
+    .move-card.optimal {
+      border-left: 3.5px solid var(--accent-best);
+      background: linear-gradient(90deg, #f0fdf4 0%, #ffffff 35%);
+    }
+
+    .move-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2px;
+    }
+
+    .badge-move {
+      font-family: 'Consolas', monospace;
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .brilliant .badge-move {
+      background: #cffafe;
+      color: #0e7490;
+    }
+
+    .optimal .badge-move {
+      background: #dcfce7;
+      color: #15803d;
+    }
+
+    .tag-type {
+      font-size: 0.59rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.35px;
+    }
+
+    .brilliant .tag-type { color: #0891b2; }
+    .optimal .tag-type { color: #16a34a; }
+
+    .move-desc {
+      font-size: 0.69rem;
+      color: #334155;
+      line-height: 1.3;
+    }
+
+    .apply-hint-btn {
+      margin-top: 4px;
+      background: transparent;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      font-size: 0.62rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .apply-hint-btn:hover {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+    }
+
+    .board-preview-section {
+      border-top: 1.5px solid #e2e8f0;
+      padding-top: 7px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .mini-board {
+      width: 132px;
+      height: 132px;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+      border: 2px solid #334155;
+      border-radius: 2px;
+      flex-shrink: 0;
+      user-select: none;
+    }
+
+    .sq {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      line-height: 1;
+    }
+
+    .sq.light { background: #ebecd0; }
+    .sq.dark { background: #739552; }
+    .sq.highlight { background: #f5f682 !important; }
+
+    .board-legend {
+      flex: 1;
+      font-size: 0.68rem;
+      color: #475569;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .legend-item {
+      background: #f1f5f9;
+      padding: 4px 7px;
+      border-radius: 4px;
+      font-size: 0.66rem;
+      line-height: 1.25;
+    }
+
+    /* ================= OTIMIZAÇÃO DEDICADA PARA MOBILE ================= */
+    body.mobile-mode {
+      padding: 12px 12px;
+      justify-content: center;
+    }
+
+    /* Tela inicial perfeitamente centralizada no mobile com mesma borda verde em cima e embaixo */
+    body.mobile-mode .home-screen {
+      padding: 18px 18px;
+      gap: 11px;
+      max-width: 440px;
+      margin: auto 0;
+    }
+
+    body.mobile-mode .home-header h1 {
+      font-size: 1.25rem;
+      margin-bottom: 2px;
+    }
+
+    body.mobile-mode .home-header p {
+      font-size: 0.77rem;
+      line-height: 1.32;
+    }
+
+    body.mobile-mode .setup-row {
+      padding: 9px 11px;
+      gap: 8px;
+    }
+
+    body.mobile-mode .mode-grid {
+      gap: 9px;
+    }
+
+    body.mobile-mode .mode-card {
+      padding: 10px 12px;
+      gap: 4px;
+    }
+
+    body.mobile-mode .mode-card h2 {
+      font-size: 0.9rem;
+    }
+
+    body.mobile-mode .mode-card p {
+      font-size: 0.73rem;
+      line-height: 1.32;
+    }
+
+    body.mobile-mode .start-btn {
+      padding: 10px 28px;
+      font-size: 0.9rem;
+    }
+
+    /* Barra superior do mobile em 2 linhas enxutas para não roubar altura da tela */
+    body.mobile-mode .game-view {
+      width: 100%;
+      max-width: 440px;
+      margin: auto 0;
+    }
+
+    body.mobile-mode .top-controls {
+      max-width: 440px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 5px;
+      margin-bottom: 6px;
+    }
+
+    body.mobile-mode .top-controls .btn-group:first-child {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 5px;
+      width: 100%;
+    }
+
+    body.mobile-mode .top-controls .btn-group:last-child {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      width: 100%;
+    }
+
+    body.mobile-mode select.scenario-select {
+      max-width: none;
+      width: 100%;
+      padding: 5px 6px;
+      font-size: 0.71rem;
+    }
+
+    body.mobile-mode button.ctrl-btn {
+      padding: 5px 6px;
+      font-size: 0.7rem;
+      text-align: center;
+    }
+
+    body.mobile-mode .mobile-tabs {
+      display: grid;
+      margin-bottom: 6px;
+    }
+
+    body.mobile-mode .workspace-rectangle {
+      flex-direction: column;
+      width: 100%;
+      max-width: 440px;
+      gap: 0;
+    }
+
+    /* Altura exata que cabe inteira no celular sem barra de rolagem */
+    body.mobile-mode .sheet-card {
+      width: 100%;
+      height: calc(100dvh - 122px);
+      min-height: 0;
+      max-height: 540px;
+    }
+
+    body.mobile-mode .sheet-card.mobile-hidden {
+      display: none;
+    }
+
+    body.mobile-mode .coach-inner {
+      padding: 9px 11px;
+      gap: 6px;
+    }
+
+    body.mobile-mode .move-input {
+      font-size: 0.82rem;
+    }
+
+    /* Evita zoom automático do Safari/Chrome Mobile ao focar no campo de digitação */
+    body.mobile-mode .move-input:focus {
+      font-size: 16px;
+    }
+
+    body.mobile-mode .mini-board {
+      width: 124px;
+      height: 124px;
+    }
+
+    body.mobile-mode .sq {
+      font-size: 12px;
+    }
+
+    /* ================= MODO DE EXPORTAÇÃO PDF (TAMANHO PADRÃO A4) ================= */
+    .pdf-export-mode {
+      width: 480px !important;
+      height: 700px !important;
+      display: flex !important;
+    }
+
+    .pdf-export-mode .move-input {
+      background: #ffffff !important;
+      box-shadow: none !important;
+      font-size: 0.8rem !important;
+    }
+
+    @media (max-width: 860px) {
+      .setup-row,
+      .mode-grid {
+        grid-template-columns: 1fr;
+      }
+      body:not(.mobile-mode) .workspace-rectangle {
+        flex-direction: column;
+        align-items: center;
+      }
+      body:not(.mobile-mode) .top-controls {
+        max-width: var(--card-width);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= TELA INICIAL DE ESCOLHA DE MODO E DISPOSITIVO ================= -->
+  <section class="home-screen" id="home-screen" aria-label="Configuração Inicial">
+    <div class="home-header">
+      <h1>♟️ Planilha Tática Interativa</h1>
+      <p>Configure seu perfil, escolha a otimização de tela e selecione o modo de treino para ler ameaças e encontrar ataques brilhantes.</p>
+    </div>
+
+    <div class="setup-row">
+      <div class="setup-field">
+        <label for="home-player-name">Seu Nome na Planilha (Brancas)</label>
+        <input type="text" id="home-player-name" placeholder="Digite seu nome completo..." />
+      </div>
+
+      <div class="setup-field">
+        <label>Otimização de Tela</label>
+        <div class="device-pills">
+          <button type="button" class="device-pill selected" id="pill-device-desktop" onclick="selectDeviceMode('desktop')">
+            💻 Computador
+          </button>
+          <button type="button" class="device-pill" id="pill-device-mobile" onclick="selectDeviceMode('mobile')">
+            📱 Mobile
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="mode-grid">
+      <div class="mode-card selected" id="card-mode-ai" onclick="selectGameMode('ai')">
+        <span class="mode-card-badge">Opção 1 • Prática Ativa</span>
+        <h2>🤖 Jogar contra a Máquina</h2>
+        <p>Você anota apenas os seus lances na coluna <strong>WHITE</strong> e a máquina responde sozinha na coluna <strong>BLACK</strong>, criando ameaças reais para você ler em tempo real.</p>
+      </div>
+
+      <div class="mode-card" id="card-mode-manual" onclick="selectGameMode('manual')">
+        <span class="mode-card-badge">Opção 2 • Estudo & Revisão</span>
+        <h2>📝 Anotação & Revisão Livre</h2>
+        <p>Você anota os dois lados (<strong>WHITE</strong> e <strong>BLACK</strong>) para registrar partidas presenciais, revisar jogos do Chess.com ou treinar os <strong>5 cenários clássicos</strong>.</p>
+      </div>
+    </div>
+
+    <button class="start-btn" onclick="startSelectedSession()">Iniciar Jogo ▶</button>
+  </section>
+
+  <!-- ================= ÁREA PRINCIPAL DA PLANILHA ================= -->
+  <div class="game-view hidden" id="game-view">
+    <div class="top-controls">
+      <div class="btn-group">
+        <select class="scenario-select" id="scenario-selector" onchange="loadSelectedScenario(this.value)">
+          <option value="">📚 Cenários / Armadilhas...</option>
+          <option value="fegatello">1. Italiana: Ataque Fegatello (Nxf7!)</option>
+          <option value="scholar">2. Defesa contra Mate do Pastor</option>
+          <option value="carokann">3. Defesa Caro-Kann: Golpe Central</option>
+          <option value="london">4. Sistema London: Ataque ao Rei</option>
+          <option value="morphy">5. Miniatura de Morphy: Sacrifício !!</option>
+        </select>
+        <button class="ctrl-btn mode-toggle" id="quick-mode-btn" onclick="toggleGameModeInSession()">🤖 Máquina</button>
+        <button class="ctrl-btn" id="quick-device-btn" onclick="toggleDeviceInSession()">💻 PC</button>
+      </div>
+      <div class="btn-group">
+        <button class="ctrl-btn" onclick="undoLastMove()">↩ Desfazer</button>
+        <button class="ctrl-btn pdf-btn" onclick="downloadScoresheetPDF()">📄 PDF</button>
+        <button class="ctrl-btn primary" onclick="resetGame()">Nova</button>
+        <button class="ctrl-btn" onclick="returnToHome()">⌂ Menu</button>
+      </div>
+    </div>
+
+    <!-- ABAS EXCLUSIVAS DO MODO MOBILE -->
+    <div class="mobile-tabs" id="mobile-tabs">
+      <button type="button" class="mobile-tab-btn active" id="tab-btn-sheet" onclick="switchMobileTab('sheet')">
+        📝 Planilha (Lances)
+      </button>
+      <button type="button" class="mobile-tab-btn" id="tab-btn-coach" onclick="switchMobileTab('coach')">
+        🧠 Radar & Tabuleiro
+      </button>
+    </div>
+
+    <!-- RETÂNGULO CENTRALIZADO COM DUAS FOLHAS IGUAIS -->
+    <main class="workspace-rectangle">
+
+      <!-- FOLHA ESQUERDA: PLANILHA OFICIAL (1-15 NA ESQUERDA | 16-30 NA DIREITA) -->
+      <section class="sheet-card" id="scoresheet-card" aria-label="Planilha de Anotação">
+        <div class="scoresheet-inner" id="scoresheet-printable">
+          <div class="meta-grid">
+            <div class="meta-cell span-3">
+              <span class="meta-label">EVENT</span>
+              <input class="meta-input" id="meta-event" value="Treino Tático & Leitura de Ameaças" />
+            </div>
+            <div class="meta-cell no-right">
+              <span class="meta-label">DATE</span>
+              <input class="meta-input" id="meta-date" value="28/11/2026" />
+            </div>
+
+            <div class="meta-cell">
+              <span class="meta-label">ROUND</span>
+              <input class="meta-input" id="meta-round" value="1" />
+            </div>
+            <div class="meta-cell">
+              <span class="meta-label">BOARD</span>
+              <input class="meta-input" value="01" />
+            </div>
+            <div class="meta-cell">
+              <span class="meta-label">SECTION</span>
+              <input class="meta-input" id="meta-section" value="Intermediário" />
+            </div>
+            <div class="meta-cell no-right">
+              <span class="meta-label">OPENING</span>
+              <input class="meta-input" id="meta-opening" placeholder="Auto-detectada" />
+            </div>
+
+            <div class="meta-cell span-2 no-bottom">
+              <span class="meta-label">WHITE (Seu Nome)</span>
+              <input class="meta-input name-highlight" id="player-white-name" placeholder="Digite seu nome aqui..." />
+            </div>
+            <div class="meta-cell span-2 no-right no-bottom">
+              <span class="meta-label">BLACK (Oponente)</span>
+              <input class="meta-input name-highlight" id="player-black-name" value="Máquina Tática" />
+            </div>
+          </div>
+
+          <div class="moves-container">
+            <div class="moves-half" id="col-left">
+              <div class="moves-header">
+                <span>#</span>
+                <span>WHITE</span>
+                <span>BLACK</span>
+              </div>
+            </div>
+            <div class="moves-half" id="col-right">
+              <div class="moves-header">
+                <span>#</span>
+                <span>WHITE</span>
+                <span>BLACK</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="scoresheet-footer">
+            <div class="result-row">
+              <span>RESULT:</span>
+              <div class="result-options">
+                <label><input type="checkbox" id="res-w" /> WHITE WON</label>
+                <label><input type="checkbox" id="res-d" /> DRAW</label>
+                <label><input type="checkbox" id="res-b" /> BLACK WON</label>
+              </div>
+            </div>
+            <div class="signature-row">
+              <div class="sig-box">SIGNATURE (WHITE)</div>
+              <div class="sig-box">SIGNATURE (BLACK)</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FOLHA DIREITA: TELA DE COMENTÁRIOS, AMEAÇAS & SUGESTÕES -->
+      <section class="sheet-card mobile-hidden" id="coach-card" aria-label="Comentários e Sugestões Táticas">
+        <div class="coach-inner">
+          <div class="coach-header">
+            <div class="coach-title">🧠 Radar Tático & Ataques</div>
+            <span class="status-pill" id="coach-status">Aguardando 1. ... Pretas</span>
+          </div>
+
+          <!-- Banner dinâmico para erros de lance ou dicas pedagógicas de notação -->
+          <div class="feedback-banner hidden" id="feedback-banner"></div>
+
+          <div class="analysis-box neutral" id="threat-box">
+            <div class="box-label">📡 Leitura do Tabuleiro</div>
+            <div id="threat-text">
+              Anote seu primeiro lance na linha <strong>1 (WHITE)</strong>. Assim que a resposta das Pretas acontecer, começarei a apontar ameaças e sugerir ataques ótimos ou brilhantes.
+            </div>
+          </div>
+
+          <div class="suggestions-list" id="suggestions-container">
+            <div class="move-card">
+              <div class="move-card-top">
+                <span class="badge-move">Como jogar</span>
+                <span class="tag-type" style="color:#64748b;">Notação Algébrica</span>
+              </div>
+              <div class="move-desc">
+                Digite seu lance e pressione <strong>Enter</strong> (ex: <code>e4</code>, <code>Nf3</code>, <code>Cf3</code> ou <code>Dxg2</code>). Se esquecer o <code>x</code> numa captura (ex: <code>Dg2</code>), o sistema aceita, corrige na planilha e explica a regra!
+              </div>
+            </div>
+          </div>
+
+          <div class="board-preview-section">
+            <div class="mini-board" id="mini-board"></div>
+            <div class="board-legend">
+              <div class="legend-item" id="turn-indicator">
+                <strong>Vez de jogar:</strong> Brancas (Lance 1)
+              </div>
+              <div class="legend-item" id="material-indicator">
+                <strong>Equilíbrio:</strong> Posição inicial igualada
+              </div>
+              <div style="font-size:0.62rem; color:#64748b;">
+                Clique em <em>"Aplicar na planilha"</em> para executar a jogada sugerida.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    const chess = new Chess();
+    const MAX_MOVES = 30;
+    let lastMoveSquares = [];
+    let activeScenarioBrief = null;
+    let gameMode = 'ai';
+    let deviceMode = window.innerWidth <= 768 ? 'mobile' : 'desktop';
+    let aiThinkingTimer = null;
+
+    const PIECE_UNICODE = {
+      p: '♟', r: '♜', n: '♞', b: '♝', q: '♛', k: '♚',
+      P: '♙', R: '♖', N: '♘', B: '♗', Q: '♕', K: '♔'
+    };
+
+    const PIECE_VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+    const PIECE_NAMES_PT = {
+      p: 'Peão', n: 'Cavalo', b: 'Bispo', r: 'Torre', q: 'Dama', k: 'Rei'
+    };
+
+    const TACTICAL_SCENARIOS = {
+      fegatello: {
+        event: 'Estudo: Ataque Fegatello (Fígado Frito)',
+        opening: 'Italiana / Dois Cavalos (C57)',
+        section: 'Ataque & Sacrifício',
+        blackName: 'Defesa Dois Cavalos',
+        moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5', 'd5', 'exd5', 'Nxd5'],
+        threatSummary: '⚠️ <strong>Erro clássico das Pretas (5...Nxd5?):</strong> O Cavalo recapturou em d5 deixando a casa <strong>f7</strong> defendida apenas pelo Rei, enquanto seu Cavalo de g5 e Bispo de c4 já miram exatamente lá!',
+        featuredHints: [
+          {
+            san: 'Nxf7',
+            type: 'brilliant',
+            reason: '<strong>Sacrifício Brilhante (Fegatello)!</strong> Você entrega o Cavalo em f7 para arrancar o Rei preto para o centro com <code>6...Kxf7 7. Qf3+</code>, criando ataque duplo no Rei e no Cavalo de d5.'
+          },
+          {
+            san: 'd4',
+            type: 'optimal',
+            reason: '<strong>Opção Sólida (Ataque Lolli):</strong> Abre imediatamente a coluna "e" para a Torre antes mesmo de sacrificar em f7.'
+          }
+        ]
+      },
+      scholar: {
+        event: 'Estudo: Neutralizando o Mate do Pastor',
+        opening: 'Abertura do Bispo / Dama Prematura',
+        section: 'Leitura de Ameaças',
+        blackName: 'Atacante Prematuro',
+        moves: ['e4', 'e5', 'Qh5', 'Nc6', 'Bc4'],
+        threatSummary: '🚨 <strong>Ameaça de Xeque-Mate em 1 lance (Qxf7#)!</strong> As Brancas alinharam Dama (h5) e Bispo (c4) contra o peão mais fraco do tabuleiro: <strong>f7</strong>. Não jogue <code>...Nf6??</code> agora, pois levaria mate!',
+        featuredHints: [
+          {
+            san: 'g6',
+            type: 'optimal',
+            reason: '<strong>Defesa Exata com Ganho de Tempo!</strong> Bloqueia a diagonal da Dama em h5 e obriga a Dama branca a recuar, enquanto seu Bispo prepara fianqueto em g7.'
+          },
+          {
+            san: 'Qe7',
+            type: 'optimal',
+            reason: '<strong>Defesa Sólida Alternativa:</strong> Protege f7 diretamente com a Dama sem criar fraquezas nas casas escuras.'
+          }
+        ]
+      },
+      carokann: {
+        event: 'Estudo: Contra-Ataque na Caro-Kann',
+        opening: 'Defesa Caro-Kann (B12)',
+        section: 'Estrutura & Ruptura',
+        blackName: 'Sistema Avanço',
+        moves: ['e4', 'c6', 'd4', 'd5', 'e5', 'Bf5', 'Nf3', 'e6', 'Be2'],
+        threatSummary: '📐 <strong>Estrutura Fechada do Avanço:</strong> As Brancas ganharam espaço com <code>e5</code>, mas o peão de <code>d4</code> ficou sem o suporte do peão de "e". Hora de atacar a base da cadeia branca!',
+        featuredHints: [
+          {
+            san: 'c5',
+            type: 'brilliant',
+            reason: '<strong>Ruptura Temática Essencial!</strong> Ataca a base da cadeia de peões em d4, abre a diagonal para o Bispo de f8 e libera a casa c6 para o Cavalo.'
+          },
+          {
+            san: 'Ne7',
+            type: 'optimal',
+            reason: '<strong>Manobra Flexível:</strong> Prepara o salto do Cavalo para g6 ou f5, pressionando tanto e5 quanto d4.'
+          }
+        ]
+      },
+      london: {
+        event: 'Estudo: Ataque na Ala do Rei (London)',
+        opening: 'Sistema London (D02)',
+        section: 'Plano de Meio-Jogo',
+        blackName: 'Defesa D5 / E6',
+        moves: ['d4', 'd5', 'Bf4', 'Nf6', 'e3', 'e6', 'Nf3', 'Bd6', 'Bg3', 'O-O', 'Bd3', 'c5', 'c3', 'Nc6'],
+        threatSummary: '🎯 <strong>Ameaça das Pretas na Ala da Dama:</strong> Com <code>...c5</code> e <code>...Nc6</code>, o adversário pressiona d4 e ameaça avançar <code>...c4</code> para prender seu Bispo. Responda dominando o posto avançado central!',
+        featuredHints: [
+          {
+            san: 'Ne5',
+            type: 'brilliant',
+            reason: '<strong>Posto Avançado Dominante!</strong> Crava o Cavalo em e5 apoiado pelos peões de d4 e f4 (que virá), mirando diretamente no roque preto em h7.'
+          },
+          {
+            san: 'Nbd2',
+            type: 'optimal',
+            reason: '<strong>Desenvolvimento Harmônico:</strong> Reforça o ponto e4 e mantém a pirâmide sólida sem ceder o centro.'
+          }
+        ]
+      },
+      morphy: {
+        event: 'Clássico: A Partida da Ópera (Paul Morphy)',
+        opening: 'Defesa Philidor (C41)',
+        section: 'Ataque Brilhante !!',
+        blackName: 'Duque de Brunswick',
+        moves: [
+          'e4', 'e5', 'Nf3', 'd6', 'd4', 'Bg4', 'dxe5', 'Bxf3', 'Qxf3', 'dxe5',
+          'Bc4', 'Nf6', 'Qb3', 'Qe7', 'Nc3', 'c6', 'Bg5', 'b5'
+        ],
+        threatSummary: '⚠️ <strong>Ameaça Imediata das Pretas (9...b5):</strong> O peão ataca seu Bispo em c4 tentando ganhar tempo. Em vez de recuar o Bispo, veja como Morphy transforma o atraso de desenvolvimento das Pretas em colapso!',
+        featuredHints: [
+          {
+            san: 'Nxb5',
+            type: 'brilliant',
+            reason: '<strong>Sacrifício Brilhante de Peça (!!)!</strong> Morphy entrega o Cavalo por dois peões para abrir a coluna "d" e cravar o Cavalo de c6 contra o Rei preso no centro.'
+          },
+          {
+            san: 'Be2',
+            type: 'optimal',
+            reason: '<strong>Recuo Seguro (Conservador):</strong> Mantém o material igualado, mas permite que as Pretas respirem e desenvolvam o Bispo de f8.'
+          }
+        ]
+      }
+    };
+
+    // ================= CONFIGURAÇÃO DE DISPOSITIVO (PC vs MOBILE) =================
+    function selectDeviceMode(mode) {
+      deviceMode = mode;
+      document.getElementById('pill-device-desktop').classList.toggle('selected', mode === 'desktop');
+      document.getElementById('pill-device-mobile').classList.toggle('selected', mode === 'mobile');
+      applyDeviceLayout();
+    }
+
+    function applyDeviceLayout() {
+      const isMobile = deviceMode === 'mobile';
+      document.body.classList.toggle('mobile-mode', isMobile);
+      const quickDevBtn = document.getElementById('quick-device-btn');
+      if (quickDevBtn) {
+        quickDevBtn.textContent = isMobile ? '📱 Mobile' : '💻 PC';
+      }
+      if (isMobile) {
+        switchMobileTab('sheet');
+      } else {
+        document.getElementById('scoresheet-card').classList.remove('mobile-hidden');
+        document.getElementById('coach-card').classList.remove('mobile-hidden');
+      }
+    }
+
+    function toggleDeviceInSession() {
+      selectDeviceMode(deviceMode === 'desktop' ? 'mobile' : 'desktop');
+      syncInputsState();
+    }
+
+    function switchMobileTab(tab) {
+      const sheetCard = document.getElementById('scoresheet-card');
+      const coachCard = document.getElementById('coach-card');
+      const btnSheet = document.getElementById('tab-btn-sheet');
+      const btnCoach = document.getElementById('tab-btn-coach');
+
+      if (tab === 'sheet') {
+        sheetCard.classList.remove('mobile-hidden');
+        coachCard.classList.add('mobile-hidden');
+        btnSheet.classList.add('active');
+        btnCoach.classList.remove('active');
+      } else {
+        sheetCard.classList.add('mobile-hidden');
+        coachCard.classList.remove('mobile-hidden');
+        btnSheet.classList.remove('active');
+        btnCoach.classList.add('active');
+      }
+    }
+
+    // ================= NAVEGAÇÃO TELA INICIAL <-> JOGO =================
+    function selectGameMode(mode) {
+      gameMode = mode;
+      document.getElementById('card-mode-ai').classList.toggle('selected', mode === 'ai');
+      document.getElementById('card-mode-manual').classList.toggle('selected', mode === 'manual');
+    }
+
+    function updateQuickModeButton() {
+      const btn = document.getElementById('quick-mode-btn');
+      btn.textContent = gameMode === 'ai' ? '🤖 Máquina' : '📝 Livre';
+    }
+
+    function toggleGameModeInSession() {
+      gameMode = gameMode === 'ai' ? 'manual' : 'ai';
+      updateQuickModeButton();
+      document.getElementById('player-black-name').value =
+        gameMode === 'ai' ? 'Máquina Tática' : 'Oponente';
+      syncInputsState();
+      if (gameMode === 'ai' && chess.turn() === 'b' && !chess.game_over()) {
+        checkAndTriggerAIMove();
+      }
+    }
+
+    function startSelectedSession() {
+      const homeName = document.getElementById('home-player-name').value.trim();
+      if (homeName) {
+        document.getElementById('player-white-name').value = homeName;
+      }
+
+      document.getElementById('home-screen').classList.add('hidden');
+      document.getElementById('game-view').classList.remove('hidden');
+      applyDeviceLayout();
+      updateQuickModeButton();
+      resetGame(true);
+    }
+
+    function returnToHome() {
+      clearTimeout(aiThinkingTimer);
+      document.getElementById('game-view').classList.add('hidden');
+      document.getElementById('home-screen').classList.remove('hidden');
+    }
+
+    // ================= CONSTRUÇÃO DA PLANILHA =================
+    function buildScoresheet() {
+      const colLeft = document.getElementById('col-left');
+      const colRight = document.getElementById('col-right');
+
+      for (let i = 1; i <= MAX_MOVES; i++) {
+        const row = document.createElement('div');
+        row.className = 'move-row';
+        row.innerHTML = `
+          <div class="move-num">${i}</div>
+          <div class="move-slot">
+            <input type="text" class="move-input" id="w-${i}" data-ply="${(i - 1) * 2}" maxlength="8" autocomplete="off" />
+          </div>
+          <div class="move-slot">
+            <input type="text" class="move-input" id="b-${i}" data-ply="${(i - 1) * 2 + 1}" maxlength="8" autocomplete="off" />
+          </div>
+        `;
+        if (i <= 15) colLeft.appendChild(row);
+        else colRight.appendChild(row);
+      }
+
+      document.querySelectorAll('.move-input').forEach(input => {
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            handleMoveEntry(input);
+          }
+        });
+      });
+
+      selectDeviceMode(deviceMode);
+      syncInputsState();
+      renderMiniBoard();
+    }
+
+    function normalizeSanWithTip(raw) {
+      const cleanRaw = raw.trim();
+      let s = cleanRaw.replace(/0-0-0/g, 'O-O-O').replace(/0-0/g, 'O-O');
+      let omittedCaptureX = false;
+      let targetPieceName = '';
+
+      if (/^[CTDR]/.test(s)) {
+        const map = { C: 'N', T: 'R', D: 'Q', R: 'K' };
+        s = map[s[0]] + s.slice(1);
+      }
+
+      const matchNoCapture = s.match(/^([NBRQK][a-h1-8]?)([a-h][1-8])([+#]?)$/);
+      if (matchNoCapture) {
+        const targetSq = matchNoCapture[2];
+        const occupant = chess.get(targetSq);
+        if (occupant && occupant.color !== chess.turn()) {
+          s = `${matchNoCapture[1]}x${targetSq}${matchNoCapture[3]}`;
+          omittedCaptureX = true;
+          targetPieceName = `${PIECE_NAMES_PT[occupant.type]} em ${targetSq}`;
+        }
+      }
+
+      const pawnNoCapture = s.match(/^([a-h])([a-h][1-8])(=[NBRQ])?([+#]?)$/);
+      if (pawnNoCapture && pawnNoCapture[1] !== pawnNoCapture[2][0]) {
+        const targetSq = pawnNoCapture[2];
+        const occupant = chess.get(targetSq);
+        s = `${pawnNoCapture[1]}x${targetSq}${pawnNoCapture[3] || ''}${pawnNoCapture[4] || ''}`;
+        omittedCaptureX = true;
+        targetPieceName = occupant ? `${PIECE_NAMES_PT[occupant.type]} em ${targetSq}` : `casa ${targetSq}`;
+      }
+
+      return { san: s, raw: cleanRaw, omittedCaptureX, targetPieceName };
+    }
+
+    function showFeedbackBanner(type, htmlMessage) {
+      const banner = document.getElementById('feedback-banner');
+      banner.className = `feedback-banner ${type}`;
+      banner.innerHTML = htmlMessage;
+    }
+
+    function hideFeedbackBanner() {
+      const banner = document.getElementById('feedback-banner');
+      banner.className = 'feedback-banner hidden';
+      banner.innerHTML = '';
+    }
+
+    function handleMoveEntry(input, silent = false) {
+      const ply = parseInt(input.dataset.ply, 10);
+      if (ply !== chess.history().length) return;
+
+      const parsed = normalizeSanWithTip(input.value);
+      if (!parsed.san) return;
+
+      const moveObj = chess.move(parsed.san, { sloppy: true });
+      if (!moveObj) {
+        input.classList.add('invalid-move');
+        const msg = chess.in_check()
+          ? `⚠️ <strong>Lance inválido (${parsed.raw}):</strong> Seu Rei está em <strong>XEQUE</strong>! Saia do xeque antes de fazer outra jogada.`
+          : `⚠️ <strong>Lance não reconhecido (${parsed.raw}):</strong> Verifique se a peça alcança essa casa ou se o movimento não deixa seu Rei em xeque.`;
+        showFeedbackBanner('error', msg);
+        if (deviceMode === 'mobile') switchMobileTab('coach');
+        setTimeout(() => input.classList.remove('invalid-move'), 750);
+        return;
+      }
+
+      input.value = moveObj.san;
+      lastMoveSquares = [moveObj.from, moveObj.to];
+
+      if (!silent && parsed.omittedCaptureX) {
+        const ptWithX = parsed.raw[0].toUpperCase() === parsed.raw[0] && /[CTDRB]/.test(parsed.raw[0])
+          ? `${parsed.raw[0]}x${parsed.raw.slice(1)}`
+          : moveObj.san;
+        showFeedbackBanner(
+          'notation-tip',
+          `💡 <strong>Dica de Notação:</strong> Você digitou <code>${parsed.raw}</code>, mas como houve captura de <strong>${parsed.targetPieceName}</strong>, o correto na planilha oficial é <code>${ptWithX}</code> (<code>${moveObj.san}</code>). Já ajustamos na folha para você!`
+        );
+      } else if (!silent) {
+        hideFeedbackBanner();
+      }
+
+      if (activeScenarioBrief && chess.history().length > activeScenarioBrief.triggerPly) {
+        activeScenarioBrief = null;
+      }
+
+      if (!silent) {
+        detectOpeningName();
+        syncInputsState();
+        renderMiniBoard();
+        updateCoachPanel();
+        checkAndTriggerAIMove();
+      }
+    }
+
+    function checkAndTriggerAIMove() {
+      if (gameMode !== 'ai') return;
+      if (chess.game_over()) return;
+      if (chess.turn() !== 'b') return;
+      if (chess.history().length >= MAX_MOVES * 2) return;
+
+      const statusPill = document.getElementById('coach-status');
+      statusPill.textContent = '🤖 Máquina pensando...';
+
+      clearTimeout(aiThinkingTimer);
+      aiThinkingTimer = setTimeout(() => {
+        const aiSan = chooseIntermediateBlackMove();
+        if (aiSan) {
+          applySuggestedMove(aiSan, false);
+        }
+      }, 450);
+    }
+
+    function chooseIntermediateBlackMove() {
+      const hist = chess.history().join(' ');
+      if (hist === 'e4') return Math.random() < 0.5 ? 'e5' : 'c6';
+      if (hist === 'd4') return 'd5';
+      if (hist === 'e4 e5 Nf3') return 'Nc6';
+      if (hist === 'e4 e5 Nf3 Nc6 Bc4') return Math.random() < 0.5 ? 'Bc5' : 'Nf6';
+      if (hist === 'e4 c6 d4') return 'd5';
+
+      const candidates = evaluateCandidateMoves();
+      if (candidates.length === 0) return null;
+      const pickIndex = (candidates.length > 1 && Math.random() < 0.25) ? 1 : 0;
+      return candidates[pickIndex].san;
+    }
+
+    function syncInputsState() {
+      const currentPly = chess.history().length;
+      const inputs = document.querySelectorAll('.move-input');
+      const isAITurn = (gameMode === 'ai' && chess.turn() === 'b');
+
+      inputs.forEach(inp => {
+        const p = parseInt(inp.dataset.ply, 10);
+        inp.classList.remove('active-turn');
+        if (p < currentPly) {
+          inp.disabled = true;
+        } else if (p === currentPly && !isAITurn) {
+          inp.disabled = false;
+          inp.classList.add('active-turn');
+          if (deviceMode === 'desktop' &&
+              document.activeElement?.id !== 'player-white-name' &&
+              document.activeElement?.id !== 'player-black-name') {
+            inp.focus();
+          }
+        } else {
+          inp.disabled = true;
+          if (p > currentPly) inp.value = '';
+        }
+      });
+
+      const moveNum = Math.floor(currentPly / 2) + 1;
+      const side = chess.turn() === 'w' ? 'Brancas (Você)' : (gameMode === 'ai' ? 'Pretas (Máquina)' : 'Pretas');
+      document.getElementById('turn-indicator').innerHTML =
+        `<strong>Vez de jogar:</strong> ${side} • Lance ${moveNum}`;
+
+      updateMaterialBalance();
+    }
+
+    function renderMiniBoard() {
+      const boardEl = document.getElementById('mini-board');
+      boardEl.innerHTML = '';
+      const board = chess.board();
+      const files = ['a','b','c','d','e','f','g','h'];
+
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const sqName = files[c] + (8 - r);
+          const sq = document.createElement('div');
+          const isLight = (r + c) % 2 === 0;
+          sq.className = `sq ${isLight ? 'light' : 'dark'}`;
+          if (lastMoveSquares.includes(sqName)) {
+            sq.classList.add('highlight');
+          }
+          const piece = board[r][c];
+          if (piece) {
+            const key = piece.color === 'w' ? piece.type.toUpperCase() : piece.type;
+            sq.textContent = PIECE_UNICODE[key];
+          }
+          boardEl.appendChild(sq);
+        }
+      }
+    }
+
+    function updateMaterialBalance() {
+      const board = chess.board();
+      let diff = 0;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = board[r][c];
+          if (p) {
+            diff += (p.color === 'w' ? 1 : -1) * PIECE_VALUES[p.type];
+          }
+        }
+      }
+      const el = document.getElementById('material-indicator');
+      if (diff === 0) el.innerHTML = `<strong>Equilíbrio:</strong> Material igualado`;
+      else if (diff > 0) el.innerHTML = `<strong>Vantagem:</strong> Brancas (+${diff} pts)`;
+      else el.innerHTML = `<strong>Vantagem:</strong> Pretas (+${Math.abs(diff)} pts)`;
+    }
+
+    function detectOpeningName() {
+      const hist = chess.history().join(' ');
+      const opInput = document.getElementById('meta-opening');
+      if (hist.startsWith('e4 e5 Nf3 Nc6 Bc4')) opInput.value = 'Italiana (C50)';
+      else if (hist.startsWith('e4 e5 Nf3 Nc6 Bb5')) opInput.value = 'Ruy Lopez (C60)';
+      else if (hist.startsWith('e4 c6')) opInput.value = 'Caro-Kann (B10)';
+      else if (hist.startsWith('e4 c5')) opInput.value = 'Siciliana (B20)';
+      else if (hist.startsWith('d4 d5 Bf4')) opInput.value = 'London (D02)';
+      else if (hist.startsWith('d4 Nf6 c4')) opInput.value = 'Índia (A50)';
+    }
+
+    function updateCoachPanel() {
+      const history = chess.history({ verbose: true });
+      const statusPill = document.getElementById('coach-status');
+      const threatBox = document.getElementById('threat-box');
+      const threatText = document.getElementById('threat-text');
+      const sugContainer = document.getElementById('suggestions-container');
+
+      if (history.length < 2) {
+        statusPill.textContent = 'Aguardando 1. ... Pretas';
+        statusPill.classList.remove('active');
+        return;
+      }
+
+      statusPill.textContent = `Análise Ativa • Lance ${Math.ceil(history.length / 2)}`;
+      statusPill.classList.add('active');
+
+      if (activeScenarioBrief && history.length === activeScenarioBrief.triggerPly) {
+        threatBox.className = 'analysis-box threat';
+        threatText.innerHTML = activeScenarioBrief.threatSummary;
+        sugContainer.innerHTML = '';
+
+        activeScenarioBrief.featuredHints.forEach(cand => {
+          const card = document.createElement('div');
+          card.className = `move-card ${cand.type}`;
+          const label = cand.type === 'brilliant' ? '!! Ataque Brilhante' : '! Lance Ótimo';
+          card.innerHTML = `
+            <div class="move-card-top">
+              <span class="badge-move">${cand.san}</span>
+              <span class="tag-type">${label}</span>
+            </div>
+            <div class="move-desc">${cand.reason}</div>
+            <button class="apply-hint-btn" onclick="applySuggestedMove('${cand.san}')">
+              ↳ Executar ${cand.san} na planilha
+            </button>
+          `;
+          sugContainer.appendChild(card);
+        });
+        return;
+      }
+
+      const lastMove = history[history.length - 1];
+      let threatMessages = [];
+
+      if (chess.in_checkmate()) {
+        threatBox.className = 'analysis-box threat';
+        threatText.innerHTML = `<strong>XEQUE-MATE!</strong> Partida encerrada por <code>${lastMove.san}</code>.`;
+        sugContainer.innerHTML = '';
+        if (lastMove.color === 'w') document.getElementById('res-w').checked = true;
+        else document.getElementById('res-b').checked = true;
+        return;
+      }
+
+      if (chess.in_check()) {
+        threatMessages.push(`⚠️ <strong>Xeque direto!</strong> O lance <code>${lastMove.san}</code> ataca o Rei imediatamente. Saia do xeque bloqueando, capturando o atacante ou movendo o Rei.`);
+      }
+
+      const attackedTargets = findImmediateThreats(lastMove);
+      if (attackedTargets.length > 0) {
+        threatMessages.push(`🎯 <strong>Ameaça detectada após ${lastMove.san}:</strong> O oponente agora mira em ${attackedTargets.join(', ')}.`);
+      }
+
+      if (['e4','d4','e5','d5'].includes(lastMove.to) && lastMove.piece === 'p') {
+        threatMessages.push(`📐 <strong>Pressão Central:</strong> O avanço para <code>${lastMove.to}</code> disputa o centro e abre linhas para bispos e dama.`);
+      }
+
+      if (threatMessages.length === 0) {
+        threatBox.className = 'analysis-box neutral';
+        threatText.innerHTML = `O oponente jogou <code>${lastMove.san}</code> (${PIECE_NAMES_PT[lastMove.piece]} em ${lastMove.to}). Nenhuma captura imediata foi criada, mas observe diagonais e colunas abertas antes de avançar.`;
+      } else {
+        threatBox.className = 'analysis-box threat';
+        threatText.innerHTML = threatMessages.join('<br>');
+      }
+
+      const candidates = evaluateCandidateMoves();
+      sugContainer.innerHTML = '';
+
+      candidates.forEach(cand => {
+        const card = document.createElement('div');
+        card.className = `move-card ${cand.type}`;
+        const label = cand.type === 'brilliant' ? '!! Ataque Brilhante' : '! Lance Ótimo';
+        card.innerHTML = `
+          <div class="move-card-top">
+            <span class="badge-move">${cand.san}</span>
+            <span class="tag-type">${label}</span>
+          </div>
+          <div class="move-desc">${cand.reason}</div>
+          <button class="apply-hint-btn" onclick="applySuggestedMove('${cand.san}')">
+            ↳ Aplicar ${cand.san} na planilha
+          </button>
+        `;
+        sugContainer.appendChild(card);
+      });
+    }
+
+    function findImmediateThreats(lastMove) {
+      const threats = [];
+      const fenParts = chess.fen().split(' ');
+      fenParts[1] = lastMove.color;
+      fenParts[3] = '-';
+      const tempChess = new Chess(fenParts.join(' '));
+      const oppMoves = tempChess.moves({ verbose: true });
+
+      const capturedSquares = new Set();
+      oppMoves.forEach(m => {
+        if (m.captured && !capturedSquares.has(m.to)) {
+          capturedSquares.add(m.to);
+          const victimVal = PIECE_VALUES[m.captured];
+          const attackerVal = PIECE_VALUES[m.piece];
+          if (victimVal > attackerVal || victimVal >= 3) {
+            threats.push(`<strong>${PIECE_NAMES_PT[m.captured]} em ${m.to}</strong>`);
+          }
+        }
+      });
+
+      return threats.slice(0, 2);
+    }
+
+    function evaluateCandidateMoves() {
+      const legalMoves = chess.moves({ verbose: true });
+      const scored = legalMoves.map(m => {
+        let score = 0;
+        let reasons = [];
+        let isBrilliant = false;
+
+        chess.move(m);
+        const givesCheck = chess.in_check();
+        const isMate = chess.in_checkmate();
+        const oppReplies = chess.moves({ verbose: true });
+        const canBeRecaptured = oppReplies.some(r => r.to === m.to);
+        chess.undo();
+
+        if (isMate) {
+          score += 1000;
+          isBrilliant = true;
+          reasons.push(`Encerra a partida imediatamente com xeque-mate em <code>${m.to}</code>.`);
+        } else if (givesCheck && canBeRecaptured && PIECE_VALUES[m.piece] >= 3) {
+          score += 85;
+          isBrilliant = true;
+          reasons.push(`Sacrifício tático com xeque! Atrai o Rei ou defensores inimigos para <code>${m.to}</code>, expondo a estrutura adversária.`);
+        } else if (givesCheck) {
+          score += 55;
+          reasons.push(`Aplica xeque ao Rei adversário, ganhando tempo e forçando uma resposta defensiva.`);
+        }
+
+        if (m.captured) {
+          const gain = PIECE_VALUES[m.captured] - (canBeRecaptured ? PIECE_VALUES[m.piece] : 0);
+          if (gain > 0) {
+            score += 40 + gain * 10;
+            reasons.push(`Captura vantajosa de <strong>${PIECE_NAMES_PT[m.captured]}</strong> em <code>${m.to}</code> sem perder material equivalente.`);
+          } else if (gain === 0 && PIECE_VALUES[m.captured] >= 3) {
+            score += 22;
+            reasons.push(`Troca ativa de ${PIECE_NAMES_PT[m.captured]} em <code>${m.to}</code> para simplificar a pressão.`);
+          }
+        }
+
+        if (m.san === 'O-O' || m.san === 'O-O-O') {
+          score += 45;
+          reasons.push(`Coloca o Rei em segurança e conecta as Torres para o ataque no meio-jogo.`);
+        }
+
+        if (['e4','d4','e5','d5','c4','c5','f4','f5'].includes(m.to) && !m.captured) {
+          score += 18;
+          reasons.push(`Domina casas centrais críticas e amplia o raio de ação das suas peças.`);
+        }
+
+        if ((m.piece === 'n' || m.piece === 'b') && (m.from[1] === '1' || m.from[1] === '8')) {
+          score += 20;
+          reasons.push(`Desenvolve o ${PIECE_NAMES_PT[m.piece]} para uma casa ativa mirando o centro.`);
+        }
+
+        if (reasons.length === 0) {
+          reasons.push(`Melhora a coordenação das peças e prepara rupturas no próximo lance.`);
+        }
+
+        return {
+          san: m.san,
+          score,
+          type: isBrilliant ? 'brilliant' : 'optimal',
+          reason: reasons.join(' ')
+        };
+      });
+
+      scored.sort((a, b) => b.score - a.score);
+      return scored.slice(0, 3);
+    }
+
+    function applySuggestedMove(san, silent = false) {
+      const currentPly = chess.history().length;
+      const moveNum = Math.floor(currentPly / 2) + 1;
+      if (moveNum > MAX_MOVES) return;
+
+      const inputId = (currentPly % 2 === 0 ? 'w-' : 'b-') + moveNum;
+      const inputEl = document.getElementById(inputId);
+      if (inputEl) {
+        inputEl.value = san;
+        handleMoveEntry(inputEl, silent);
+      }
+    }
+
+    function loadSelectedScenario(key) {
+      if (!key || !TACTICAL_SCENARIOS[key]) return;
+      const sc = TACTICAL_SCENARIOS[key];
+
+      clearTimeout(aiThinkingTimer);
+      resetGame(false);
+      document.getElementById('meta-event').value = sc.event;
+      document.getElementById('meta-opening').value = sc.opening;
+      document.getElementById('meta-section').value = sc.section;
+      document.getElementById('player-black-name').value = sc.blackName;
+
+      sc.moves.forEach(san => applySuggestedMove(san, true));
+
+      activeScenarioBrief = {
+        triggerPly: sc.moves.length,
+        threatSummary: sc.threatSummary,
+        featuredHints: sc.featuredHints
+      };
+
+      syncInputsState();
+      renderMiniBoard();
+      updateCoachPanel();
+      if (deviceMode === 'mobile') switchMobileTab('coach');
+    }
+
+    function undoLastMove() {
+      clearTimeout(aiThinkingTimer);
+      hideFeedbackBanner();
+      if (gameMode === 'ai' && chess.turn() === 'w' && chess.history().length >= 2) {
+        chess.undo();
+        chess.undo();
+      } else {
+        chess.undo();
+      }
+
+      const hist = chess.history({ verbose: true });
+      lastMoveSquares = hist.length > 0
+        ? [hist[hist.length - 1].from, hist[hist.length - 1].to]
+        : [];
+      syncInputsState();
+      renderMiniBoard();
+      updateCoachPanel();
+    }
+
+    function resetGame(clearSelect = true) {
+      clearTimeout(aiThinkingTimer);
+      hideFeedbackBanner();
+      chess.reset();
+      lastMoveSquares = [];
+      activeScenarioBrief = null;
+      document.getElementById('res-w').checked = false;
+      document.getElementById('res-d').checked = false;
+      document.getElementById('res-b').checked = false;
+
+      if (clearSelect) {
+        document.getElementById('scenario-selector').value = '';
+        document.getElementById('meta-event').value = 'Treino Tático & Leitura de Ameaças';
+        document.getElementById('meta-section').value = 'Intermediário';
+        document.getElementById('player-black-name').value =
+          gameMode === 'ai' ? 'Máquina Tática' : 'Oponente';
+      }
+      document.getElementById('meta-opening').value = '';
+      document.getElementById('coach-status').textContent = 'Aguardando 1. ... Pretas';
+      document.getElementById('coach-status').classList.remove('active');
+      document.getElementById('threat-box').className = 'analysis-box neutral';
+      document.getElementById('threat-text').innerHTML = gameMode === 'ai'
+        ? 'Anote seu primeiro lance na linha <strong>1 (WHITE)</strong>. A máquina responderá automaticamente na coluna <strong>BLACK</strong> e o Radar Tático analisará a ameaça.'
+        : 'Anote os dois lados (<strong>WHITE</strong> e <strong>BLACK</strong>) ou escolha uma <strong>Armadilha / Cenário</strong> no menu acima para treinar padrões reais.';
+      syncInputsState();
+      renderMiniBoard();
+    }
+
+    function downloadScoresheetPDF() {
+      const card = document.getElementById('scoresheet-card');
+      const printable = document.getElementById('scoresheet-printable');
+      const playerName = (document.getElementById('player-white-name').value || 'Jogador')
+        .trim()
+        .replace(/[^a-zA-Z0-9À-ÿ_-]+/g, '_');
+
+      card.classList.add('pdf-export-mode');
+
+      const opt = {
+        margin:       12,
+        filename:     `Planilha_Xadrez_${playerName}.pdf`,
+        image:        { type: 'jpeg', quality: 0.98 },
+        html2canvas:  { scale: 2, useCORS: true, backgroundColor: '#fcfbf7' },
+        jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      };
+
+      html2pdf().set(opt).from(printable).save().then(() => {
+        card.classList.remove('pdf-export-mode');
+      });
+    }
+
+    buildScoresheet();
+  </script>
+</body>
+</html>
