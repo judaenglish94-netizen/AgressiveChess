@@ -6,22 +6,22 @@
   <title>Planilha Tática — Leitura de Ameaças & Ataques Brilhantes</title>
   <!-- Biblioteca oficial de regras de xadrez -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <!-- Biblioteca para exportar apenas a planilha em PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <style>
     :root {
       --felt-dark: #0d2e1e;
       --felt-base: #154730;
-      --felt-light: #1c593d;
       --paper-bg: #fcfbf7;
       --paper-line: #b8bcc2;
       --paper-header: #e6e8eb;
       --ink-main: #1f2937;
       --ink-muted: #5b6472;
-      --accent-gold: #d97706;
       --accent-brilliant: #0891b2;
       --accent-best: #16a34a;
       --accent-threat: #dc2626;
-      --card-width: 470px;
-      --card-height: 690px;
+      --card-width: 480px;
+      --card-height: 700px;
     }
 
     * {
@@ -42,12 +42,12 @@
       /* Textura de camurça / feltro de mesa de sinuca */
       background-color: var(--felt-base);
       background-image:
-        radial-gradient(circle at 50% 45%, rgba(34, 107, 73, 0.45) 0%, rgba(10, 36, 24, 0.9) 100%),
+        radial-gradient(circle at 50% 45%, rgba(34, 107, 73, 0.45) 0%, rgba(10, 36, 24, 0.92) 100%),
         repeating-linear-gradient(45deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 2px, transparent 2px, transparent 4px),
         repeating-linear-gradient(-45deg, rgba(0,0,0,0.03) 0px, rgba(0,0,0,0.03) 2px, transparent 2px, transparent 4px);
     }
 
-    /* Barra superior discreta de ações */
+    /* Barra superior de ações */
     .top-controls {
       width: 100%;
       max-width: calc((var(--card-width) * 2) + 16px);
@@ -57,11 +57,13 @@
       margin-bottom: 12px;
       color: #e2e8f0;
       font-size: 0.85rem;
+      flex-wrap: wrap;
+      gap: 8px;
     }
 
     .top-controls .brand {
       font-weight: 700;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.4px;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -71,6 +73,7 @@
     .btn-group {
       display: flex;
       gap: 8px;
+      flex-wrap: wrap;
     }
 
     button.ctrl-btn {
@@ -89,6 +92,16 @@
     button.ctrl-btn:hover {
       background: rgba(255, 255, 255, 0.22);
       transform: translateY(-1px);
+    }
+
+    button.ctrl-btn.pdf-btn {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+
+    button.ctrl-btn.pdf-btn:hover {
+      background: #0369a1;
     }
 
     button.ctrl-btn.primary {
@@ -125,37 +138,41 @@
       position: relative;
     }
 
-    /* ================= FOLHA ESQUERDA: PLANILHA OFICIAL (30 MOVIMENTOS) ================= */
+    /* ================= FOLHA ESQUERDA: PLANILHA OFICIAL (1-15 | 16-30) ================= */
     .scoresheet-inner {
       padding: 12px 14px;
       display: flex;
       flex-direction: column;
       height: 100%;
+      background: var(--paper-bg);
     }
 
     .meta-grid {
       display: grid;
-      grid-template-columns: 1.4fr 1fr 1fr 1.2fr;
+      grid-template-columns: 0.8fr 0.8fr 1.1fr 1.3fr;
       border: 1.5px solid #4b5563;
       font-size: 0.65rem;
       background: #fff;
+      flex-shrink: 0;
     }
 
     .meta-cell {
       border-right: 1px solid var(--paper-line);
       border-bottom: 1px solid var(--paper-line);
-      padding: 3px 5px;
+      padding: 3px 6px;
       display: flex;
       flex-direction: column;
+      min-width: 0;
     }
 
     .meta-cell.span-3 { grid-column: span 3; }
     .meta-cell.span-2 { grid-column: span 2; }
-    .meta-cell:last-child { border-right: none; }
+    .meta-cell.no-right { border-right: none; }
+    .meta-cell.no-bottom { border-bottom: none; }
 
     .meta-label {
-      font-size: 0.56rem;
-      font-weight: 700;
+      font-size: 0.55rem;
+      font-weight: 800;
       color: var(--ink-muted);
       letter-spacing: 0.4px;
       text-transform: uppercase;
@@ -164,15 +181,26 @@
     .meta-input {
       border: none;
       outline: none;
-      font-size: 0.72rem;
-      font-weight: 600;
+      font-size: 0.73rem;
+      font-weight: 700;
       color: var(--ink-main);
       background: transparent;
       width: 100%;
       margin-top: 1px;
     }
 
-    /* Tabela de 30 lances dividida em 2 colunas de 15 */
+    .meta-input::placeholder {
+      color: #9ca3af;
+      font-weight: 500;
+      font-style: italic;
+    }
+
+    .meta-input.name-highlight:focus {
+      background: #fef3c7;
+      border-radius: 2px;
+    }
+
+    /* Tabela de 30 lances dividida em 2 colunas de 15 (1-15 e 16-30) */
     .moves-container {
       flex: 1;
       display: grid;
@@ -182,11 +210,13 @@
       border-bottom: 1.5px solid #4b5563;
       margin-top: 6px;
       background: #fff;
+      min-height: 0;
     }
 
     .moves-half {
       display: flex;
       flex-direction: column;
+      min-width: 0;
     }
 
     .moves-half:first-child {
@@ -199,11 +229,17 @@
       background: var(--paper-header);
       border-bottom: 1px solid #4b5563;
       font-size: 0.62rem;
-      font-weight: 700;
+      font-weight: 800;
       color: #374151;
       text-align: center;
       padding: 4px 0;
       letter-spacing: 0.4px;
+      flex-shrink: 0;
+    }
+
+    .moves-header span:first-child,
+    .moves-header span:nth-child(2) {
+      border-right: 1px solid #9ca3af;
     }
 
     .move-row {
@@ -212,6 +248,7 @@
       grid-template-columns: 28px 1fr 1fr;
       border-bottom: 1px solid #d1d5db;
       align-items: center;
+      min-height: 0;
     }
 
     .move-row:last-child {
@@ -234,9 +271,9 @@
     .move-slot {
       height: 100%;
       border-right: 1px solid #e5e7eb;
-      position: relative;
       display: flex;
       align-items: center;
+      min-width: 0;
     }
 
     .move-slot:last-child {
@@ -248,9 +285,9 @@
       height: 100%;
       border: none;
       outline: none;
-      padding: 0 6px;
+      padding: 0 4px;
       font-family: 'Consolas', 'Courier New', monospace;
-      font-size: 0.78rem;
+      font-size: 0.8rem;
       font-weight: 700;
       color: #111827;
       background: transparent;
@@ -283,6 +320,7 @@
       border-top: none;
       background: #fff;
       font-size: 0.65rem;
+      flex-shrink: 0;
     }
 
     .result-row {
@@ -305,7 +343,7 @@
       align-items: center;
       gap: 4px;
       cursor: pointer;
-      font-size: 0.64rem;
+      font-size: 0.63rem;
     }
 
     .signature-row {
@@ -365,7 +403,6 @@
       color: #166534;
     }
 
-    /* Cartão de Leitura de Ameaça Inimiga */
     .analysis-box {
       border-radius: 8px;
       padding: 10px 12px;
@@ -398,7 +435,6 @@
 
     .threat .box-label { color: var(--accent-threat); }
 
-    /* Sugestões de Jogadas Ótimas e Brilhantes */
     .suggestions-list {
       display: flex;
       flex-direction: column;
@@ -489,7 +525,6 @@
       border-color: #94a3b8;
     }
 
-    /* Mini Tabuleiro de Referência na Base do Cartão Direito */
     .board-preview-section {
       border-top: 1.5px solid #e2e8f0;
       padding-top: 8px;
@@ -538,16 +573,19 @@
       font-size: 0.71rem;
     }
 
-    /* Responsividade para telas menores */
-    @media (max-width: 990px) {
+    /* Limpa o destaque verde da célula ativa na hora de gerar o PDF */
+    .pdf-export-mode .move-input {
+      background: #ffffff !important;
+      box-shadow: none !important;
+    }
+
+    @media (max-width: 1010px) {
       .workspace-rectangle {
         flex-direction: column;
         align-items: center;
       }
       .top-controls {
         max-width: var(--card-width);
-        flex-direction: column;
-        gap: 8px;
       }
     }
   </style>
@@ -557,11 +595,12 @@
   <div class="top-controls">
     <div class="brand">
       <span>♟️ PLANILHA TÁTICA INTERATIVA</span>
-      <span style="opacity:0.7; font-weight:400;">| Do Básico ao Intermediário</span>
+      <span style="opacity:0.75; font-weight:400;">| Do Básico ao Intermediário</span>
     </div>
     <div class="btn-group">
-      <button class="ctrl-btn" onclick="loadSampleOpening()">▶ Carregar Exemplo (Italiana)</button>
-      <button class="ctrl-btn" onclick="undoLastMove()">↩ Desfazer Lance</button>
+      <button class="ctrl-btn" onclick="loadSampleOpening()">▶ Exemplo (Italiana)</button>
+      <button class="ctrl-btn" onclick="undoLastMove()">↩ Desfazer</button>
+      <button class="ctrl-btn pdf-btn" onclick="downloadScoresheetPDF()">📄 Baixar PDF da Planilha</button>
       <button class="ctrl-btn primary" onclick="resetGame()">Nova Partida</button>
     </div>
   </div>
@@ -569,19 +608,20 @@
   <!-- RETÂNGULO CENTRALIZADO COM DUAS FOLHAS IGUAIS -->
   <main class="workspace-rectangle">
 
-    <!-- FOLHA ESQUERDA: PLANILHA DE ANOTAÇÃO (30 MOVIMENTOS) -->
-    <section class="sheet-card" aria-label="Planilha de Anotação">
-      <div class="scoresheet-inner">
+    <!-- FOLHA ESQUERDA: PLANILHA OFICIAL (1-15 NA ESQUERDA | 16-30 NA DIREITA) -->
+    <section class="sheet-card" id="scoresheet-card" aria-label="Planilha de Anotação">
+      <div class="scoresheet-inner" id="scoresheet-printable">
         <!-- Cabeçalho Oficial -->
         <div class="meta-grid">
           <div class="meta-cell span-3">
             <span class="meta-label">EVENT</span>
             <input class="meta-input" id="meta-event" value="Treino Tático & Leitura de Ameaças" />
           </div>
-          <div class="meta-cell">
+          <div class="meta-cell no-right">
             <span class="meta-label">DATE</span>
             <input class="meta-input" id="meta-date" value="28/11/2026" />
           </div>
+
           <div class="meta-cell">
             <span class="meta-label">ROUND</span>
             <input class="meta-input" value="1" />
@@ -594,17 +634,18 @@
             <span class="meta-label">SECTION</span>
             <input class="meta-input" value="Intermediário" />
           </div>
-          <div class="meta-cell">
+          <div class="meta-cell no-right">
             <span class="meta-label">OPENING</span>
-            <input class="meta-input" id="meta-opening" placeholder="Auto-detectada..." />
+            <input class="meta-input" id="meta-opening" placeholder="Auto-detectada" />
           </div>
-          <div class="meta-cell span-2">
-            <span class="meta-label">WHITE (Você)</span>
-            <input class="meta-input" value="Jogador (Brancas)" />
+
+          <div class="meta-cell span-2 no-bottom">
+            <span class="meta-label">WHITE (Seu Nome)</span>
+            <input class="meta-input name-highlight" id="player-white-name" placeholder="Digite seu nome aqui..." />
           </div>
-          <div class="meta-cell span-2">
-            <span class="meta-label">BLACK (Máquina / Oponente)</span>
-            <input class="meta-input" value="Adversário (Pretas)" />
+          <div class="meta-cell span-2 no-right no-bottom">
+            <span class="meta-label">BLACK (Oponente / Máquina)</span>
+            <input class="meta-input name-highlight" id="player-black-name" value="Máquina / Oponente" />
           </div>
         </div>
 
@@ -656,7 +697,7 @@
         <div class="analysis-box neutral" id="threat-box">
           <div class="box-label">📡 Leitura do Tabuleiro</div>
           <div id="threat-text">
-            Anote seu primeiro lance na coluna <strong>WHITE (1)</strong> e a resposta do oponente na coluna <strong>BLACK (1)</strong>. Assim que o oponente responder, começarei a mapear as ameaças dele e sugerir ataques ótimos ou brilhantes.
+            Preencha seu nome no campo <strong>WHITE (Seu Nome)</strong>, anote seu primeiro lance na linha <strong>1 (WHITE)</strong> e a resposta do oponente em <strong>1 (BLACK)</strong>. A partir dessa resposta, começarei a apontar ameaças e sugerir ataques ótimos ou brilhantes.
           </div>
         </div>
 
@@ -664,11 +705,11 @@
         <div class="suggestions-list" id="suggestions-container">
           <div class="move-card">
             <div class="move-card-top">
-              <span class="badge-move">Dica de Anotação</span>
-              <span class="tag-type" style="color:#64748b;">Notação Algébrica</span>
+              <span class="badge-move">Como funciona a folha</span>
+              <span class="tag-type" style="color:#64748b;">1–15 | 16–30</span>
             </div>
             <div class="move-desc">
-              Digite o lance e pressione <strong>Enter</strong>. Você pode usar inglês (<code>Nf3</code>, <code>Bc4</code>, <code>O-O</code>) ou português (<code>Cf3</code>, <code>Bc4</code>, <code>Td1</code>). Peões usam apenas a casa (ex: <code>e4</code>, <code>d5</code>, <code>exd5</code>).
+              A folha vai do lance <strong>1 ao 15</strong> na coluna da esquerda e continua do <strong>16 ao 30</strong> na coluna da direita, cabendo inteira sem precisar rolar. Digite o lance e pressione <strong>Enter</strong>. Ao finalizar, clique em <strong>Baixar PDF da Planilha</strong>.
             </div>
           </div>
         </div>
@@ -684,7 +725,7 @@
               <strong>Equilíbrio:</strong> Posição inicial igualada
             </div>
             <div style="font-size:0.67rem; color:#64748b;">
-              Clique em <em>"Aplicar na planilha"</em> em qualquer sugestão para testar a continuação.
+              Clique em <em>"Aplicar na planilha"</em> em qualquer sugestão para preencher automaticamente.
             </div>
           </div>
         </div>
@@ -788,7 +829,10 @@
         } else if (p === currentPly) {
           inp.disabled = false;
           inp.classList.add('active-turn');
-          inp.focus();
+          if (document.activeElement?.id !== 'player-white-name' &&
+              document.activeElement?.id !== 'player-black-name') {
+            inp.focus();
+          }
         } else {
           inp.disabled = true;
           inp.value = '';
@@ -849,12 +893,12 @@
     function detectOpeningName() {
       const hist = chess.history().join(' ');
       const opInput = document.getElementById('meta-opening');
-      if (hist.startsWith('e4 e5 Nf3 Nc6 Bc4')) opInput.value = 'Abertura Italiana (C50)';
+      if (hist.startsWith('e4 e5 Nf3 Nc6 Bc4')) opInput.value = 'Italiana (C50)';
       else if (hist.startsWith('e4 e5 Nf3 Nc6 Bb5')) opInput.value = 'Ruy Lopez (C60)';
-      else if (hist.startsWith('e4 c6')) opInput.value = 'Defesa Caro-Kann (B10)';
-      else if (hist.startsWith('e4 c5')) opInput.value = 'Defesa Siciliana (B20)';
-      else if (hist.startsWith('d4 d5 Bf4')) opInput.value = 'Sistema London (D02)';
-      else if (hist.startsWith('d4 Nf6 c4')) opInput.value = 'Defesa Índia (A50)';
+      else if (hist.startsWith('e4 c6')) opInput.value = 'Caro-Kann (B10)';
+      else if (hist.startsWith('e4 c5')) opInput.value = 'Siciliana (B20)';
+      else if (hist.startsWith('d4 d5 Bf4')) opInput.value = 'London (D02)';
+      else if (hist.startsWith('d4 Nf6 c4')) opInput.value = 'Índia (A50)';
     }
 
     // MOTOR PEDAGÓGICO: Lê ameaças inimigas e gera sugestões Ótimas / Brilhantes
@@ -865,7 +909,6 @@
       const threatText = document.getElementById('threat-text');
       const sugContainer = document.getElementById('suggestions-container');
 
-      // Regra solicitada: ativa sugestões a partir da 1ª resposta das Pretas (ply >= 2)
       if (history.length < 2) {
         statusPill.textContent = 'Aguardando 1. ... Pretas';
         statusPill.classList.remove('active');
@@ -876,9 +919,7 @@
       statusPill.classList.add('active');
 
       const lastMove = history[history.length - 1];
-      const turn = chess.turn(); // 'w' ou 'b'
 
-      // 1. Diagnóstico da Ameaça do Último Lance
       let threatMessages = [];
       if (chess.in_checkmate()) {
         threatBox.className = 'analysis-box threat';
@@ -891,7 +932,6 @@
         threatMessages.push(`⚠️ <strong>Xeque direto!</strong> O lance <code>${lastMove.san}</code> ataca o seu Rei imediatamente. Você precisa sair do xeque bloqueando, capturando o atacante ou movendo o Rei.`);
       }
 
-      // Verifica se o último lance passou a atacar alguma peça de maior valor ou peça solta
       const attackedTargets = findImmediateThreats(lastMove);
       if (attackedTargets.length > 0) {
         threatMessages.push(`🎯 <strong>Ameaça detectada após ${lastMove.san}:</strong> O oponente agora mira em ${attackedTargets.join(', ')}.`);
@@ -909,7 +949,6 @@
         threatText.innerHTML = threatMessages.join('<br>');
       }
 
-      // 2. Geração de Lances Ótimos (!) e Brilhantes (!!) para o lado da vez
       const candidates = evaluateCandidateMoves();
       sugContainer.innerHTML = '';
 
@@ -931,14 +970,8 @@
       });
     }
 
-    // Identifica peças do jogador que estão sob ataque direto após o lance adversário
     function findImmediateThreats(lastMove) {
-      const myColor = chess.turn();
-      const board = chess.board();
-      const files = ['a','b','c','d','e','f','g','h'];
       const threats = [];
-
-      // Simula um turno nulo via FEN para checar ataques do adversário
       const fenParts = chess.fen().split(' ');
       fenParts[1] = lastMove.color;
       fenParts[3] = '-';
@@ -960,7 +993,6 @@
       return threats.slice(0, 2);
     }
 
-    // Avalia os melhores lances táticos disponíveis na posição atual
     function evaluateCandidateMoves() {
       const legalMoves = chess.moves({ verbose: true });
       const scored = legalMoves.map(m => {
@@ -968,7 +1000,6 @@
         let reasons = [];
         let isBrilliant = false;
 
-        // Testa o lance
         chess.move(m);
         const givesCheck = chess.in_check();
         const isMate = chess.in_checkmate();
@@ -1031,7 +1062,6 @@
       return scored.slice(0, 3);
     }
 
-    // Permite clicar na sugestão e preencher direto na planilha
     function applySuggestedMove(san) {
       const currentPly = chess.history().length;
       const moveNum = Math.floor(currentPly / 2) + 1;
@@ -1065,16 +1095,38 @@
       document.getElementById('coach-status').classList.remove('active');
       document.getElementById('threat-box').className = 'analysis-box neutral';
       document.getElementById('threat-text').innerHTML =
-        'Anote seu primeiro lance na coluna <strong>WHITE (1)</strong> e a resposta do oponente na coluna <strong>BLACK (1)</strong>. Assim que o oponente responder, começarei a mapear as ameaças dele e sugerir ataques ótimos ou brilhantes.';
+        'Preencha seu nome no campo <strong>WHITE (Seu Nome)</strong>, anote seu primeiro lance na linha <strong>1 (WHITE)</strong> e a resposta do oponente em <strong>1 (BLACK)</strong>. A partir dessa resposta, começarei a apontar ameaças e sugerir ataques ótimos ou brilhantes.';
       syncInputsState();
       renderMiniBoard();
     }
 
-    // Carrega sequência inicial da Abertura Italiana para demonstração imediata
     function loadSampleOpening() {
       resetGame();
       const sampleMoves = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5'];
       sampleMoves.forEach(san => applySuggestedMove(san));
+    }
+
+    // Exporta em PDF APENAS a tabela de anotações (folha esquerda)
+    function downloadScoresheetPDF() {
+      const card = document.getElementById('scoresheet-card');
+      const printable = document.getElementById('scoresheet-printable');
+      const playerName = (document.getElementById('player-white-name').value || 'Jogador')
+        .trim()
+        .replace(/[^a-zA-Z0-9À-ÿ_-]+/g, '_');
+
+      card.classList.add('pdf-export-mode');
+
+      const opt = {
+        margin:       12,
+        filename:     `Planilha_Xadrez_${playerName}.pdf`,
+        image:        { type: 'jpeg', quality: 0.98 },
+        html2canvas:  { scale: 2, useCORS: true, backgroundColor: '#fcfbf7' },
+        jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      };
+
+      html2pdf().set(opt).from(printable).save().then(() => {
+        card.classList.remove('pdf-export-mode');
+      });
     }
 
     buildScoresheet();
